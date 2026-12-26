@@ -1,12 +1,16 @@
 {
   "name": "medpulse-server",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.18.2",
-    "rss-parser": "^3.13.0",
-    "node-cache": "^5.1.2"
+    "pg": "^8.11.0",
+    "rss-parser": "^3.13.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

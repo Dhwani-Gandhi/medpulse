@@ -1,154 +1,190 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import Card, { formatDate } from "./Card";
+import { request, storedPassword, storePassword } from "./api";
+import { themeFor } from "./theme";
 import { DEMO } from "./demo";
 
-const API = "https://medpulse-pcom.onrender.com";
 const demoMode = import.meta.env.VITE_DEMO === "1" || new URLSearchParams(window.location.search).has("demo");
 
-// The six categories in the brief, mapped to the server's current feed groups.
 const CATEGORIES = [
   ["all", "All"], ["general", "Internal Medicine"], ["cardiology", "Cardiology"],
   ["oncology", "Oncology & Hematology"], ["ai", "AI & Digital Medicine"],
   ["basic", "Translational & Basic Science"], ["emerging", "Emerging Research"],
 ];
-const BADGES = { red: "CRITICAL READ", green: "WORTH READING" };
-const THEMES = ["Chest CT", "Cardiac MRI", "ECG", "Molecular biology", "Brain MRI", "Immunotherapy", "Cerebral angiography"];
+const VIEWS = [["home", "Home"], ["saved", "Saved"], ["history", "History"], ["experts", "Experts"], ["archive", "Archive"], ["settings", "Settings"]];
+const PAGE = 30;
 
-// One timezone for everyone, so every device shows the same theme on the same day.
-function todaysTheme() {
-  const day = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", weekday: "short" }).format(new Date());
-  return THEMES[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(day)];
-}
-
-function loadSaved() {
-  try { return JSON.parse(localStorage.getItem("medpulse-saved")) || []; } catch { return []; }
-}
-
-function formatDate(value) {
-  const d = new Date(value);
-  return value && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-}
-
-function Badge({ article }) {
-  const [open, setOpen] = useState(false);
-  if (!BADGES[article.priority]) return null;
-  return (
-    <div className="badge-wrap" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button className={`badge ${article.priority}`} aria-expanded={open}
-        onClick={() => setOpen(true)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-        onKeyDown={e => e.key === "Escape" && setOpen(false)}>
-        {BADGES[article.priority]} ⓘ
-      </button>
-      {open && (
-        <div className="why" role="tooltip">
-          <strong>Why this tag</strong>
-          <p>{article.why}</p>
-          <p><b>Confidence:</b> {article.confidence}</p>
-          <p><b>AI could read:</b> {article.access}</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Card({ article: a, saved, onSave }) {
-  return (
-    <article className="card">
-      <div className="card-main">
-        <div className="meta"><span className="source">{a.source}</span><span>{formatDate(a.date)}</span>
-          {a.category === "preprints" && <span className="preprint">Preprint</span>}</div>
-        <a className="title" href={a.link} target="_blank" rel="noreferrer">{a.title}</a>
-        {a.summary && <p className="summary">{a.summary}</p>}
-      </div>
-      <div className="card-side">
-        <div className="actions">
-          <Badge article={a} />
-          <button className="save" onClick={() => onSave(a)} aria-pressed={saved}>{saved ? "★ Saved" : "☆ Save"}</button>
-        </div>
-        {[a.n, a.design, a.result].filter(Boolean).map(x => <div key={x} className="fact">{x}</div>)}
-      </div>
-    </article>
-  );
+// Demo mode changes the made-up examples on screen only.
+function demoChange(a, action, body) {
+  const now = new Date().toISOString();
+  return {
+    ...a,
+    ...{ save: { saved: true }, unsave: { saved: false }, read: { readAt: now }, unread: { readAt: null },
+      delete: { archivedAt: now, saved: false }, restore: { archivedAt: null }, tag: { tag: body.tag, note: body.tag ? body.note : "" } }[action],
+  };
 }
 
 export default function App() {
-  const [articles, setArticles] = useState(demoMode ? DEMO : []);
-  const [loading, setLoading] = useState(!demoMode);
-  const [error, setError] = useState(null);
-  const [category, setCategory] = useState("all");
+  const [data, setData] = useState(demoMode ? DEMO : null);
+  const [archive, setArchive] = useState([]);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [view, setView] = useState("home");
+  const [category, setCategory] = useState("all");
+  const [source, setSource] = useState("all");
+  const [preprints, setPreprints] = useState("include");
   const [query, setQuery] = useState("");
-  const [saved, setSaved] = useState(loadSaved);
+  const [limit, setLimit] = useState(PAGE);
+  const [password, setPassword] = useState(storedPassword);
+  const [now, setNow] = useState(() => new Date());
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (demoMode) return;
-    fetch(`${API}/api/news`)
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(data => {
-        setArticles((data.categories || []).flatMap(c => c.articles.map(a => ({ ...a, category: c.key })))
-          .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)));
-        setLoading(false);
-      })
-      .catch(() => { setError("Cannot connect to server."); setLoading(false); });
+    setError("");
+    request("/api/news").then(d => {
+      if (!Array.isArray(d.articles)) throw new Error("The server is still running the old version.");
+      setData(d);
+    }).catch(e => setError(e.message === "Failed to fetch" ? "Cannot connect to server." : e.message));
   }, []);
 
-  function toggleSave(article) {
-    const next = saved.some(s => s.id === article.id) ? saved.filter(s => s.id !== article.id) : [article, ...saved];
-    setSaved(next);
-    try { localStorage.setItem("medpulse-saved", JSON.stringify(next)); } catch { /* storage unavailable */ }
+  useEffect(load, [load]);
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (view === "archive" && !demoMode) request("/api/archive").then(d => setArchive(d.articles)).catch(e => setMessage(e.message));
+  }, [view]);
+  useEffect(() => setLimit(PAGE), [view, category, source, preprints, query]);
+
+  const theme = themeFor(now);
+  useEffect(() => { document.body.style.backgroundImage = `url("${theme.url}")`; }, [theme.url]);
+
+  async function onAction(article, action, body = {}, quiet = false) {
+    if (quiet && !demoMode && !password) return;
+    try {
+      const updated = demoMode ? demoChange(article, action, body)
+        : (await request(`/api/articles/${article.id}/${action}`, { method: "POST", body: JSON.stringify(body), password })).article;
+      const rest = list => list.filter(x => x.id !== updated.id);
+      const order = list => list.sort((a, b) => Date.parse(b.date || 0) - Date.parse(a.date || 0));
+      const everything = [...(data.articles || []), ...archive];
+      const next = order([...rest(everything), updated]);
+      setData({ ...data, articles: next.filter(x => !x.archivedAt) });
+      setArchive(next.filter(x => x.archivedAt));
+      setMessage("");
+    } catch (e) { setMessage(e.message); }
   }
 
+  const articles = data?.articles || [];
   const q = query.trim().toLowerCase();
-  const shown = (view === "saved" ? saved : articles).filter(a =>
-    (category === "all" || a.category === category) &&
-    (!q || `${a.title} ${a.summary} ${a.source}`.toLowerCase().includes(q)));
-  const count = p => articles.filter(a => a.priority === p).length;
-  const rated = articles.some(a => a.priority);
+  const matches = a =>
+    (category === "all" || a.categories.includes(category)) &&
+    (source === "all" || a.source === source) &&
+    (preprints === "include" || (preprints === "only") === a.preprint) &&
+    (!q || `${a.title} ${a.summary} ${a.source} ${a.keywords.join(" ")}`.toLowerCase().includes(q));
+
+  const base = view === "saved" ? articles.filter(a => a.saved)
+    : view === "history" ? articles.filter(a => a.readAt).sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt))
+    : view === "experts" ? articles.filter(a => a.mentions.length)
+    : view === "archive" ? archive
+    : articles.filter(a => !a.readAt);
+  const shown = base.filter(matches);
+
+  const today = articles.filter(a => now - new Date(a.date || a.firstSeen) < 86400000);
+  const sections = view === "home"
+    ? [["Critical Reads", shown.filter(a => a.tag === "red")], ["Worth Reading", shown.filter(a => a.tag === "green")], ["Latest Research", shown.filter(a => !a.tag)]]
+    : [[VIEWS.find(v => v[0] === view)[1], shown]];
+  const broken = (data?.sources || []).filter(s => !s.ok);
+  const listView = view !== "settings";
+  const names = [...new Set(articles.map(a => a.source))].sort();
 
   return (
     <>
       <header className="navbar">
         <div className="brand">MedPulse<small>Medical Research, Simplified</small></div>
-        <nav>
-          {[["home", "Home"], ["saved", "Saved"]].map(([k, label]) =>
-            <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{label}</button>)}
-          <button disabled title="Coming later">Experts</button>
-          <button disabled title="Coming later">Settings</button>
-        </nav>
-        <input type="search" placeholder="Search titles, journals…" aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />
+        <nav>{VIEWS.map(([k, label]) => <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{label}</button>)}</nav>
+        <input type="search" placeholder="Search titles, abstracts, journals…" aria-label="Search" value={query} onChange={e => setQuery(e.target.value)} />
       </header>
 
       <main>
         <div className="hero">
           <h1>The latest in medicine,<br />curated for you.</h1>
           <p>Trials, discoveries, and practice-changing research.</p>
-          <span className="theme">Today's theme: {todaysTheme()}</span>
-          {demoMode && <span className="demo">DEMO: all articles and ratings are made up</span>}
+          <span className="pill">Today's wallpaper: {theme.name}</span>
+          {demoMode && <span className="pill demo">DEMO: everything shown is made up</span>}
         </div>
-        <div className="pills">
-          {CATEGORIES.map(([k, label]) =>
-            <button key={k} className={category === k ? "on" : ""} onClick={() => setCategory(k)}>{label}</button>)}
-        </div>
+
+        {data && !data.persistent && <div className="panel warn">No database connected: saved and read articles will be lost when the server restarts.</div>}
+        {message && <div className="panel warn" role="alert">{message}</div>}
+
+        {listView && (
+          <div className="filters">
+            {CATEGORIES.map(([k, label]) => <button key={k} className={category === k ? "on" : ""} onClick={() => setCategory(k)}>{label}</button>)}
+            <select value={source} onChange={e => setSource(e.target.value)} aria-label="Journal">
+              <option value="all">All journals</option>
+              {names.map(n => <option key={n}>{n}</option>)}
+            </select>
+            <select value={preprints} onChange={e => setPreprints(e.target.value)} aria-label="Publication status">
+              <option value="include">Include preprints</option>
+              <option value="hide">Hide preprints</option>
+              <option value="only">Preprints only</option>
+            </select>
+          </div>
+        )}
+
         <div className="layout">
           <section className="cards">
-            {loading && <div className="panel">Loading research… the first load can take a minute.</div>}
-            {error && <div className="panel">{error}</div>}
-            {!loading && !error && shown.length === 0 && <div className="panel">Nothing here yet.</div>}
-            {shown.map(a => <Card key={`${a.category}-${a.id}`} article={a} saved={saved.some(s => s.id === a.id)} onSave={toggleSave} />)}
+            {!data && !error && <div className="panel">Loading research… the first load can take a minute.</div>}
+            {error && <div className="panel warn">{error} <button className="link" onClick={load}>Try again</button></div>}
+
+            {view === "settings" && (
+              <>
+                <form className="panel" onSubmit={e => { e.preventDefault(); storePassword(password); setMessage(""); setView("home"); }}>
+                  <h2>Your password</h2>
+                  <p className="muted">Needed to save, mark read, tag or delete. It stays in this browser.</p>
+                  <input type="password" value={password} onChange={e => setPassword(e.target.value)} aria-label="Password" />
+                  <button type="submit">Save password</button>
+                </form>
+                <div className="panel">
+                  <h2>Source health</h2>
+                  {(data?.sources || []).map((s, i) => (
+                    <div className="row" key={i}><span>{s.ok ? "✅" : "⚠️"} {s.name}</span><span className="muted">{s.ok ? `${s.count} items` : s.error}</span></div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {view === "experts" && data && (
+              <div className="panel">
+                <h2>Latest newsletter posts</h2>
+                {data.posts.map((p, i) => (
+                  <div className="row" key={i}><span>{p.link ? <a href={p.link} target="_blank" rel="noreferrer">{p.title} ↗</a> : p.title}</span><span className="muted">{p.expert} · {formatDate(p.date)}</span></div>
+                ))}
+              </div>
+            )}
+
+            {listView && data && sections.map(([heading, list]) => (
+              <div key={heading} className="cards">
+                <h2 className="section">{heading} ({list.length})</h2>
+                {list.length === 0 && <div className="panel muted">Nothing here yet.</div>}
+                {list.slice(0, limit).map(a => <Card key={a.id} article={a} onAction={onAction} />)}
+                {list.length > limit && <button className="showmore" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
+              </div>
+            ))}
           </section>
+
           <aside>
             <div className="panel">
               <h2>Today at a Glance</h2>
-              {rated ? (
-                <>
-                  <div className="row"><span>🔴 Critical reads</span><b>{count("red")}</b></div>
-                  <div className="row"><span>🟢 Worth reading</span><b>{count("green")}</b></div>
-                  <div className="row"><span>⚪ Other updates</span><b>{articles.filter(a => !a.priority).length}</b></div>
-                </>
-              ) : <p className="muted">AI ratings are not switched on yet.</p>}
+              <div className="row"><span>Published in last 24 h</span><b>{today.length}</b></div>
+              <div className="row"><span>🔴 Critical reads, unread</span><b>{articles.filter(a => a.tag === "red" && !a.readAt).length}</b></div>
+              <div className="row"><span>🟢 Worth reading, unread</span><b>{articles.filter(a => a.tag === "green" && !a.readAt).length}</b></div>
+              <div className="row"><span>Mentioned by experts</span><b>{articles.filter(a => a.mentions.length).length}</b></div>
+              {broken.length > 0 && <button className="link alert" onClick={() => setView("settings")}>⚠️ {broken.length} source(s) not loading</button>}
             </div>
             <div className="panel">
               <h2>From Trusted Experts</h2>
-              <p className="muted">Expert tracking is not switched on yet.</p>
+              {(data?.posts || []).slice(0, 3).map((p, i) => (
+                <div key={i} className="post"><b>{p.expert}</b>{p.link ? <a href={p.link} target="_blank" rel="noreferrer">{p.title} ↗</a> : <span>{p.title}</span>}</div>
+              ))}
+              {!data?.posts?.length && <p className="muted">No posts loaded.</p>}
             </div>
           </aside>
         </div>

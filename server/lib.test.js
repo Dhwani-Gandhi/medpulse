@@ -1,0 +1,46 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const lib = require("./lib");
+
+const now = Date.parse("2026-12-26T00:00:00Z");
+const feed = { name: "J", category: "general" };
+const make = (extra = {}, age = 0) => ({ ...lib.toArticle({ title: "A study", link: "https://x.org/doi/10.1000/abc" }, feed, now - age * lib.DAY), ...extra });
+const expired = a => (lib.applyRetention(a, now), !!a.archivedAt);
+
+test("retention periods", () => {
+  assert.equal(expired(make({}, 14)), false);
+  assert.equal(expired(make({}, 16)), true);
+  assert.equal(expired(make({ tag: "green" }, 29)), false);
+  assert.equal(expired(make({ tag: "green" }, 31)), true);
+  assert.equal(expired(make({ tag: "red" }, 400)), false);
+  assert.equal(expired(make({ saved: true }, 400)), false);
+  assert.equal(expired(make({ readAt: "2026-01-01" }, 400)), false);
+});
+
+test("archive is emptied after 30 days and stays deleted", () => {
+  const a = make({ summary: "text" });
+  lib.applyAction(a, "delete", {}, now - 31 * lib.DAY);
+  lib.applyRetention(a, now);
+  assert.equal(a.purged, true);
+  assert.equal(a.summary, "");
+  assert.equal(lib.merge(a, make()), false);
+});
+
+test("restoring restarts the clock", () => {
+  const a = make({}, 100);
+  lib.applyRetention(a, now);
+  lib.applyAction(a, "restore", {}, now);
+  assert.equal(expired(a), false);
+});
+
+test("expert mentions need a DOI, link or full title", () => {
+  const a = make();
+  const post = html => lib.toPost({ title: "p", "content:encoded": html }, { name: "E" });
+  assert.equal(lib.mentionsArticle(post('<a href="https://doi.org/10.1000/abc">new</a>'), a), true);
+  assert.equal(lib.mentionsArticle(post('<a href="https://doi.org/10.1000/abcd">other</a>'), a), false);
+  assert.equal(lib.mentionsArticle(post("I read A study today"), a), false);
+});
+
+test("description becomes the summary", () => {
+  assert.equal(lib.toArticle({ title: "t", contentSnippet: "abstract" }, feed, now).summary, "abstract");
+});

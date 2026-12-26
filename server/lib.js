@@ -1,0 +1,93 @@
+const crypto = require("crypto");
+const DAY = 24 * 60 * 60 * 1000;
+
+const cleanText = raw => String(raw || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const titleKey = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const findDois = text => (String(text || "").match(/10\.\d{4,9}\/[^\s"'<>?&#]+/g) || [])
+  .map(d => d.toLowerCase().replace(/[).,;]+$/, "").replace(/\/(full|abstract|pdf)$/, ""));
+const urlKey = u => String(u || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+const hash = s => crypto.createHash("sha1").update(s).digest("hex").slice(0, 16);
+
+function toArticle(item, feed, now) {
+  const title = cleanText(item.title);
+  if (!title) return null;
+  const link = /^https?:\/\//.test(item.link || "") ? item.link : "";
+  const doi = findDois([item.doi, item["prism:doi"], item["dc:identifier"], item.guid, link].join(" "))[0] || null;
+  const published = new Date(item.isoDate || item.pubDate || item["dc:date"] || NaN);
+  return {
+    id: hash(doi || urlKey(link) || titleKey(title)), doi, title, link,
+    source: feed.name,
+    summary: cleanText(item.summary || item.contentSnippet || item.content || "").slice(0, 6000),
+    date: isNaN(published) ? null : published.toISOString(),
+    categories: [feed.category],
+    keywords: [].concat(item.categories || []).filter(k => typeof k === "string").map(cleanText),
+    preprint: !!feed.preprint,
+    firstSeen: new Date(now).toISOString(),
+    saved: false, readAt: null, tag: null, note: "", mentions: [],
+    archivedAt: null, purged: false,
+  };
+}
+
+// Same paper from two feeds: keep one copy and combine what each knew.
+function merge(old, fresh) {
+  if (old.purged) return false;
+  const before = JSON.stringify(old);
+  old.categories = [...new Set([...old.categories, ...fresh.categories])];
+  old.keywords = [...new Set([...old.keywords, ...fresh.keywords])];
+  if (fresh.summary.length > old.summary.length) old.summary = fresh.summary;
+  old.doi = old.doi || fresh.doi;
+  old.date = old.date || fresh.date;
+  old.link = old.link || fresh.link;
+  return before !== JSON.stringify(old);
+}
+
+// Retention rules from the brief. Returns true if the article changed.
+function applyRetention(a, now) {
+  if (a.purged) return false;
+  if (a.archivedAt) {
+    if (now - Date.parse(a.archivedAt) < 30 * DAY) return false;
+    // Keep only an empty marker so the feed cannot bring a deleted article back.
+    Object.assign(a, { purged: true, summary: "", keywords: [], mentions: [], note: "", saved: false, readAt: null });
+    return true;
+  }
+  if (a.saved || a.readAt || a.tag === "red") return false;
+  const limit = (a.tag === "green" ? 30 : 15) * DAY;
+  if (now - Date.parse(a.firstSeen) < limit) return false;
+  a.archivedAt = new Date(now).toISOString();
+  return true;
+}
+
+function applyAction(a, action, body, now) {
+  const stamp = new Date(now).toISOString();
+  if (action === "save") { a.saved = true; a.archivedAt = null; }
+  else if (action === "unsave") { a.saved = false; a.firstSeen = stamp; }
+  else if (action === "read") a.readAt = a.readAt || stamp;
+  else if (action === "unread") { a.readAt = null; a.firstSeen = stamp; }
+  else if (action === "delete") { a.archivedAt = stamp; a.saved = false; }
+  else if (action === "restore") { a.archivedAt = null; a.firstSeen = stamp; }
+  else if (action === "tag" && ["red", "green", null].includes(body.tag)) {
+    a.tag = body.tag;
+    a.note = body.tag ? cleanText(body.note).slice(0, 500) : "";
+  } else return false;
+  return true;
+}
+
+function toPost(item, expert) {
+  const html = String(item["content:encoded"] || item.content || item.summary || "");
+  const links = [...html.matchAll(/href=["']([^"']+)["']/g)].map(m => m[1]);
+  return {
+    expert: expert.name, title: cleanText(item.title), link: item.link || "",
+    date: item.isoDate || null,
+    links: links.map(urlKey), dois: findDois(links.join(" ") + " " + html), text: titleKey(cleanText(html)),
+  };
+}
+
+// A mention needs a real link, DOI or the full title in the post. Never a guess.
+function mentionsArticle(post, a) {
+  if (a.doi && post.dois.includes(a.doi)) return true;
+  if (a.link && post.links.includes(urlKey(a.link)) && urlKey(a.link).includes("/")) return true;
+  const t = titleKey(a.title);
+  return t.length >= 40 && post.text.includes(t);
+}
+
+module.exports = { DAY, cleanText, titleKey, toArticle, merge, applyRetention, applyAction, toPost, mentionsArticle };

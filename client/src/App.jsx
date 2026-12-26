@@ -91,6 +91,8 @@ export default function App() {
   const sections = view === "home"
     ? [["Critical Reads", shown.filter(a => a.tag === "red")], ["Worth Reading", shown.filter(a => a.tag === "green")], ["Latest Research", shown.filter(a => !a.tag)]]
     : [[VIEWS.find(v => v[0] === view)[1], shown]];
+  // Home only shows a rating section once you have rated something.
+  const visibleSections = sections.filter(([heading, list]) => view !== "home" || heading === "Latest Research" || list.length);
   const broken = (data?.sources || []).filter(s => !s.ok);
   const listView = view !== "settings";
   const names = [...new Set(articles.map(a => a.source))].sort();
@@ -160,7 +162,7 @@ export default function App() {
               </div>
             )}
 
-            {listView && data && sections.map(([heading, list]) => (
+            {listView && data && visibleSections.map(([heading, list]) => (
               <div key={heading} className="cards">
                 <h2 className="section">{heading} ({list.length})</h2>
                 {list.length === 0 && <div className="panel muted">Nothing here yet.</div>}

@@ -13,8 +13,12 @@ const THEMES = {
   Thu: ["Brain MRI", thu], Fri: ["Immunotherapy", fri], Sat: ["Cerebral angiography", sat],
 };
 
+// A real image named after the day (for example sat.jpg) replaces that day's drawing.
+const photos = import.meta.glob("./wallpapers/*.{jpg,jpeg,png,webp}", { eager: true, query: "?url", import: "default" });
+
 export function themeFor(date) {
   const day = new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, weekday: "short" }).format(date);
   const [name, svg] = THEMES[day];
-  return { name, url: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  const photo = Object.entries(photos).find(([path]) => path.includes(`/${day.toLowerCase()}.`));
+  return { name, url: photo ? photo[1] : `data:image/svg+xml,${encodeURIComponent(svg)}` };
 }

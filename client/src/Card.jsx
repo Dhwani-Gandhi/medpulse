@@ -21,7 +21,7 @@ function Badge({ article }) {
         <div className="why" role="tooltip">
           <strong>Why this tag</strong>
           <p>{article.note || "No reason written."}</p>
-          <p>Tagged by you, not by AI.</p>
+          <p>Tagged by you.</p>
         </div>
       )}
     </div>
@@ -63,12 +63,25 @@ export default function Card({ article: a, onAction }) {
           </>
         )}
       </div>
+      {!a.archivedAt && (
+        <div className="rate">
+          <span>Your rating:</span>
+          {Object.entries(BADGES).map(([tag, label]) => (
+            <button key={tag} className={a.tag === tag ? `on ${tag}` : ""} aria-pressed={a.tag === tag}
+              onClick={() => onAction(a, "tag", { tag: a.tag === tag ? null : tag, note })}>
+              {label[0] + label.slice(1).toLowerCase()}
+            </button>
+          ))}
+        </div>
+      )}
       {more && !a.archivedAt && (
         <div className="more">
-          <input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Why? (shown when you hover on the tag)" aria-label="Reason for tag" />
-          <button onClick={() => onAction(a, "tag", { tag: "red", note })}>Critical read</button>
-          <button onClick={() => onAction(a, "tag", { tag: "green", note })}>Worth reading</button>
-          <button onClick={() => onAction(a, "tag", { tag: null })}>No tag</button>
+          {a.tag && (
+            <>
+              <input value={note} onChange={e => setNote(e.target.value)} maxLength={500} placeholder="Why this rating? (shown on hover)" aria-label="Reason for rating" />
+              <button onClick={() => onAction(a, "tag", { tag: a.tag, note })}>Save reason</button>
+            </>
+          )}
           <button onClick={() => onAction(a, "delete")}>Delete</button>
         </div>
       )}

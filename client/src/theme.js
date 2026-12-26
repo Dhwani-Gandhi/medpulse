@@ -1,10 +1,10 @@
-import sun from "./wallpapers/sun.svg?raw";
-import mon from "./wallpapers/mon.svg?raw";
-import tue from "./wallpapers/tue.svg?raw";
-import wed from "./wallpapers/wed.svg?raw";
-import thu from "./wallpapers/thu.svg?raw";
-import fri from "./wallpapers/fri.svg?raw";
-import sat from "./wallpapers/sat.svg?raw";
+import sun from "./wallpapers/sun.webp";
+import mon from "./wallpapers/mon.webp";
+import tue from "./wallpapers/tue.webp";
+import wed from "./wallpapers/wed.webp";
+import thu from "./wallpapers/thu.webp";
+import fri from "./wallpapers/fri.webp";
+import sat from "./wallpapers/sat.webp";
 
 // One timezone for everyone, so all devices show the same wallpaper on the same day.
 export const TIMEZONE = "Asia/Kolkata";
@@ -13,12 +13,7 @@ const THEMES = {
   Thu: ["Brain MRI", thu], Fri: ["Immunotherapy", fri], Sat: ["Cerebral angiography", sat],
 };
 
-// A real image named after the day (for example sat.jpg) replaces that day's drawing.
-const photos = import.meta.glob("./wallpapers/*.{jpg,jpeg,png,webp}", { eager: true, query: "?url", import: "default" });
-
 export function themeFor(date) {
-  const day = new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, weekday: "short" }).format(date);
-  const [name, svg] = THEMES[day];
-  const photo = Object.entries(photos).find(([path]) => path.includes(`/${day.toLowerCase()}.`));
-  return { name, url: photo ? photo[1] : `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  const [name, url] = THEMES[new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, weekday: "short" }).format(date)];
+  return { name, url };
 }

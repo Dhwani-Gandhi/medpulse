@@ -61,3 +61,10 @@ test("your own categories are kept and can be reset", () => {
   lib.applyAction(a, "categories", { categories: null }, now);
   assert.equal(a.myCategories, undefined);
 });
+
+test("nested feed fields do not crash the refresh", () => {
+  const odd = () => Object.assign(Object.create(null), { $: Object.create(null) });
+  const a = lib.toArticle({ title: "t", link: "https://x.org/a", guid: odd(), "dc:identifier": odd(), categories: [odd()] }, feed, now);
+  assert.equal(a.title, "t");
+  assert.deepEqual(a.keywords, []);
+});

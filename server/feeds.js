@@ -5,7 +5,7 @@ const FEEDS = [
   { name: "JAMA", category: "general", url: "https://jamanetwork.com/rss/site_3/67.xml" },
   { name: "JAMA", category: "general", url: "https://jamanetwork.com/rss/site_3/onlineFirst_67.xml" },
   { name: "JAMA Network Open", category: "general", url: "https://jamanetwork.com/rss/site_214/187.xml" },
-  { name: "BMJ", category: "general", url: "https://www.bmj.com/rss/current.xml" },
+  { name: "BMJ", category: "general", url: "https://www.bmj.com/rss/recent.xml" },
   { name: "Nature Medicine", category: "general", url: "https://www.nature.com/nm.rss" },
   { name: "JACC", category: "cardiology", url: "https://www.jacc.org/rss/current" },
   { name: "Circulation", category: "cardiology", url: "https://www.ahajournals.org/action/showFeed?type=etoc&feed=rss&jc=circ" },

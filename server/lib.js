@@ -1,7 +1,10 @@
 const crypto = require("crypto");
 const DAY = 24 * 60 * 60 * 1000;
 
-const cleanText = raw => String(raw || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+// Some feeds give a field as a nested object instead of plain text. Read its text, if any.
+const textOf = v => typeof v === "string" || typeof v === "number" ? String(v)
+  : Array.isArray(v) ? textOf(v[0]) : v && typeof v === "object" ? textOf(v._) : "";
+const cleanText = raw => textOf(raw).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const titleKey = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const findDois = text => (String(text || "").match(/10\.\d{4,9}\/[^\s"'<>?&#]+/g) || [])
   .map(d => d.toLowerCase().replace(/[).,;]+$/, "").replace(/\/(full|abstract|pdf)$/, ""));
@@ -38,16 +41,16 @@ function categorize(a) {
 function toArticle(item, feed, now) {
   const title = cleanText(item.title);
   if (!title) return null;
-  const link = /^https?:\/\//.test(item.link || "") ? item.link : "";
-  const doi = findDois([item.doi, item["prism:doi"], item["dc:identifier"], item.guid, link].join(" "))[0] || null;
-  const published = new Date(item.isoDate || item.pubDate || item["dc:date"] || NaN);
+  const link = /^https?:\/\//.test(textOf(item.link)) ? textOf(item.link) : "";
+  const doi = findDois([item.doi, item["prism:doi"], item["dc:identifier"], item.guid, link].map(textOf).join(" "))[0] || null;
+  const published = new Date(textOf(item.isoDate || item.pubDate || item["dc:date"]) || NaN);
   return {
     id: hash(doi || urlKey(link) || titleKey(title)), doi, title, link,
     source: feed.name,
     summary: cleanText(item.summary || item.contentSnippet || item.content || "").slice(0, 6000),
     date: isNaN(published) ? null : published.toISOString(),
     categories: [feed.category],
-    keywords: [].concat(item.categories || []).filter(k => typeof k === "string").map(cleanText),
+    keywords: [].concat(item.categories || []).map(cleanText).filter(Boolean),
     preprint: !!feed.preprint,
     firstSeen: new Date(now).toISOString(),
     saved: false, readAt: null, tag: null, note: "", mentions: [],

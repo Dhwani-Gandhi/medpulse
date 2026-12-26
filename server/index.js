@@ -8,7 +8,7 @@ const sources = require(process.env.FEEDS_FILE || "./feeds");
 
 const parser = new Parser({
   timeout: 15000,
-  headers: { "User-Agent": "MedPulse/1.0" },
+  headers: { "User-Agent": "MedPulse/1.0", Accept: "application/rss+xml, application/rdf+xml, application/xml;q=0.9, */*;q=0.8" },
   customFields: { item: ["prism:doi", "dc:identifier", "dc:date"] },
 });
 const REFRESH_AFTER = 30 * 60 * 1000;
@@ -43,7 +43,9 @@ async function ingest() {
   const changed = new Set();
   for (const { feed, items } of journals) {
     for (const item of items.slice(0, 50)) {
-      const fresh = lib.toArticle(item, feed, now);
+      let fresh;
+      try { fresh = lib.toArticle(item, feed, now); }
+      catch (e) { console.log("Skipped an unreadable article from", feed.name, e.message); continue; }
       if (!fresh) continue;
       const old = store.articles.get(fresh.id) || (lib.titleKey(fresh.title).length >= 25 && byTitle.get(lib.titleKey(fresh.title)));
       if (old) { if (lib.merge(old, fresh)) changed.add(old); continue; }

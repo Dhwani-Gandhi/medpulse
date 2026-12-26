@@ -12,7 +12,10 @@ app.use(cors());
 
 function cleanText(raw) {
   if (!raw) return "";
-  const text = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function shorten(text) {
   return text.length > 200 ? text.slice(0, 200).replace(/\s\S*$/, "") + "..." : text;
 }
 
@@ -24,7 +27,8 @@ async function fetchFeed(feed) {
       title:   item.title?.trim() || "Untitled",
       source:  feed.name,
       date:    item.pubDate || item.isoDate || null,
-      summary: cleanText(item.summary || item.description || ""),
+      // rss-parser puts an RSS <description> in "content" / "contentSnippet"
+      summary: shorten(cleanText(item.summary || item.contentSnippet || item.content || "")),
       link:    item.link || "#",
     }));
   } catch {

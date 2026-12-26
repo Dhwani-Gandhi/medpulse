@@ -12,7 +12,7 @@ Sample size alone never decides a tag. The user can override any tag.
 ## Every rating shows
 Reason, confidence, and how much the AI could read (full text / abstract plus supplement or registry / abstract only).
 
-## Studies mentioned by Eric Topol (Ground Truths) or Samuel Hume (@DrSamuelBHume)
+## Studies mentioned by Eric Topol (Ground Truths)
 These get a closer second review:
 1. Find the original paper and read as much of it as is legally available.
 2. Read what the expert actually said: praise, criticism, caution or a passing mention.
@@ -21,3 +21,5 @@ These get a closer second review:
 5. If their view and the AI tag disagree, flag it "Needs your review".
 
 A mention alone never makes an article RED. Never report a mention that was not found in the source.
+
+Samuel Hume's X account is not tracked: automatic reading of X is paid (decided 26 Dec 2026).

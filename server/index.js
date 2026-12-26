@@ -63,6 +63,7 @@ async function ingest() {
       changed.add(a);
     }
   }
+  for (const a of store.articles.values()) if (!a.purged && lib.categorize(a)) changed.add(a);
   for (const a of store.articles.values()) if (lib.applyRetention(a, now)) changed.add(a);
   await store.save([...changed]);
   lastRun = now;

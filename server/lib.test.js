@@ -44,3 +44,20 @@ test("expert mentions need a DOI, link or full title", () => {
 test("description becomes the summary", () => {
   assert.equal(lib.toArticle({ title: "t", contentSnippet: "abstract" }, feed, now).summary, "abstract");
 });
+
+test("topics add categories without removing the journal's", () => {
+  const a = make({ title: "Drug in heart failure", summary: "Cancer was excluded." });
+  lib.categorize(a);
+  assert.deepEqual(a.categories, ["general", "cardiology"]);
+  const b = make({ title: "A phase III trial in lymphoma" });
+  lib.categorize(b);
+  assert.deepEqual(b.categories, ["general", "oncology"]);
+});
+
+test("your own categories are kept and can be reset", () => {
+  const a = make();
+  assert.equal(lib.applyAction(a, "categories", { categories: ["ai", "nonsense"] }, now), true);
+  assert.deepEqual(a.myCategories, ["ai"]);
+  lib.applyAction(a, "categories", { categories: null }, now);
+  assert.equal(a.myCategories, undefined);
+});

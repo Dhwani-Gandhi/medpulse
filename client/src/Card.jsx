@@ -1,6 +1,11 @@
 import { useState } from "react";
 
 const BADGES = { red: "CRITICAL READ", green: "WORTH READING" };
+export const CATEGORIES = [
+  ["general", "Internal Medicine"], ["cardiology", "Cardiology"], ["oncology", "Oncology & Hematology"],
+  ["ai", "AI & Digital Medicine"], ["basic", "Translational & Basic Science"], ["emerging", "Emerging Research"],
+];
+export const categoriesOf = a => a.myCategories || a.categories;
 const shorten = t => (t.length > 220 ? t.slice(0, 220).replace(/\s\S*$/, "") + "…" : t);
 
 export function formatDate(value) {
@@ -82,6 +87,18 @@ export default function Card({ article: a, onAction }) {
               <button onClick={() => onAction(a, "tag", { tag: a.tag, note })}>Save reason</button>
             </>
           )}
+          <div className="rate">
+            <span>Categories:</span>
+            {CATEGORIES.map(([id, label]) => {
+              const on = categoriesOf(a).includes(id);
+              const next = on ? categoriesOf(a).filter(c => c !== id) : [...categoriesOf(a), id];
+              return (
+                <button key={id} className={on ? "on cat" : ""} aria-pressed={on} disabled={on && next.length === 0}
+                  onClick={() => onAction(a, "categories", { categories: next })}>{label}</button>
+              );
+            })}
+            {a.myCategories && <button onClick={() => onAction(a, "categories", { categories: null })}>Reset to automatic</button>}
+          </div>
           <button onClick={() => onAction(a, "delete")}>Delete</button>
         </div>
       )}

@@ -1,16 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import Card, { formatDate } from "./Card";
+import Card, { formatDate, CATEGORIES as TOPICS, categoriesOf } from "./Card";
 import { request, storedPassword, storePassword } from "./api";
 import { themeFor } from "./theme";
 import { DEMO } from "./demo";
 
 const demoMode = import.meta.env.VITE_DEMO === "1" || new URLSearchParams(window.location.search).has("demo");
 
-const CATEGORIES = [
-  ["all", "All"], ["general", "Internal Medicine"], ["cardiology", "Cardiology"],
-  ["oncology", "Oncology & Hematology"], ["ai", "AI & Digital Medicine"],
-  ["basic", "Translational & Basic Science"], ["emerging", "Emerging Research"],
-];
+const CATEGORIES = [["all", "All"], ...TOPICS];
 const VIEWS = [["home", "Home"], ["saved", "Saved"], ["history", "History"], ["experts", "Experts"], ["archive", "Archive"], ["settings", "Settings"]];
 const PAGE = 30;
 
@@ -20,7 +16,7 @@ function demoChange(a, action, body) {
   return {
     ...a,
     ...{ save: { saved: true }, unsave: { saved: false }, read: { readAt: now }, unread: { readAt: null },
-      delete: { archivedAt: now, saved: false }, restore: { archivedAt: null }, tag: { tag: body.tag, note: body.tag ? body.note : "" } }[action],
+      delete: { archivedAt: now, saved: false }, categories: { myCategories: body.categories || undefined }, restore: { archivedAt: null }, tag: { tag: body.tag, note: body.tag ? body.note : "" } }[action],
   };
 }
 
@@ -75,7 +71,7 @@ export default function App() {
   const articles = data?.articles || [];
   const q = query.trim().toLowerCase();
   const matches = a =>
-    (category === "all" || a.categories.includes(category)) &&
+    (category === "all" || categoriesOf(a).includes(category)) &&
     (source === "all" || a.source === source) &&
     (preprints === "include" || (preprints === "only") === a.preprint) &&
     (!q || `${a.title} ${a.summary} ${a.source} ${a.keywords.join(" ")}`.toLowerCase().includes(q));

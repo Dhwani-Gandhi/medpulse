@@ -8,6 +8,33 @@ const findDois = text => (String(text || "").match(/10\.\d{4,9}\/[^\s"'<>?&#]+/g
 const urlKey = u => String(u || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
 const hash = s => crypto.createHash("sha1").update(s).digest("hex").slice(0, 16);
 
+const CATEGORY_IDS = ["general", "cardiology", "oncology", "ai", "basic", "emerging"];
+const TOPICS = {
+  general: /\b(diabetes|kidney disease|copd|asthma|sepsis|cirrhosis|obesity|pneumonia|rheumatoid|inflammatory bowel)\b/gi,
+  cardiology: /\b(heart failure|myocardial|coronary|atrial fibrillation|arrhythmias?|cardiac|cardiovascular|cardiomyopathy|aortic)\b/gi,
+  oncology: /\b(cancers?|carcinoma|tumou?rs?|lymphoma|leuka?emia|myeloma|melanoma|sarcoma|metasta\w+|chemotherapy|car[- ]t|sickle cell|thalass\w+|ha?emophilia)\b/gi,
+  ai: /\b(artificial intelligence|machine learning|deep learning|large language models?|digital health|wearables?|telemedicine)\b/gi,
+  basic: /\b(mice|mouse|murine|in vitro|organoids?|crispr|single[- ]cell|protein structure|molecular mechanisms?)\b/gi,
+  emerging: /\b(phase (1|i)[ab]?|first[- ]in[- ]human|pilot (trial|study))\b/gi,
+};
+
+// One matching term in the title is enough; the abstract needs two different terms,
+// so a passing remark does not move an article into a specialty.
+function topicsFor(a) {
+  const found = Object.keys(TOPICS).filter(id =>
+    a.title.match(TOPICS[id]) ||
+    new Set((a.summary.match(TOPICS[id]) || []).map(t => t.toLowerCase())).size >= 2);
+  return a.preprint ? [...found, "emerging"] : found;
+}
+
+// Adds topic categories to the journal's own category. Returns true if anything changed.
+function categorize(a) {
+  const next = [...new Set([...a.categories, ...topicsFor(a)])];
+  if (next.length === a.categories.length) return false;
+  a.categories = next;
+  return true;
+}
+
 function toArticle(item, feed, now) {
   const title = cleanText(item.title);
   if (!title) return null;
@@ -68,6 +95,13 @@ function applyAction(a, action, body, now) {
   else if (action === "tag" && ["red", "green", null].includes(body.tag)) {
     a.tag = body.tag;
     a.note = body.tag ? cleanText(body.note).slice(0, 500) : "";
+  } else if (action === "categories") {
+    if (body.categories === null) delete a.myCategories;
+    else {
+      const chosen = [...new Set([].concat(body.categories))].filter(c => CATEGORY_IDS.includes(c));
+      if (!chosen.length) return false;
+      a.myCategories = chosen;
+    }
   } else return false;
   return true;
 }
@@ -90,4 +124,4 @@ function mentionsArticle(post, a) {
   return t.length >= 40 && post.text.includes(t);
 }
 
-module.exports = { DAY, cleanText, titleKey, toArticle, merge, applyRetention, applyAction, toPost, mentionsArticle };
+module.exports = { DAY, cleanText, titleKey, toArticle, merge, applyRetention, applyAction, categorize, toPost, mentionsArticle };

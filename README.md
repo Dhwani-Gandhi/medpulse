@@ -14,6 +14,7 @@ Never put these values in the code or in a chat.
 - Keeps untagged unread articles 15 days, "Worth reading" 30 days; "Critical read", saved and read articles stay.
   Expired or deleted articles stay recoverable in Archive for 30 days.
 - Clean-up runs when the server refreshes (when someone visits after 30 minutes).
+- Categories come from the journal plus words in the title and abstract; you can correct them under •••.
 - Tags are set by hand. AI rating is not built (`server/classification-rules.md`).
 
 ## Not covered yet

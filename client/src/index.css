@@ -41,6 +41,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px 4% 60px; }
 .rate button.on { color: white; border-color: transparent; font-weight: 700; }
 .rate button.on.red { background: #d90429; }
 .rate button.on.green { background: #12813b; }
+.rate button.on.cat { background: #1c2c4d; }
 .alert { color: #92400e; margin-top: 8px; }
 .more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #c8d3e6; padding-top: 10px; }
 .more input { flex: 1 1 100%; }

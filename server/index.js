@@ -17,19 +17,28 @@ const MIN_GAP = 5 * 60 * 1000;
 
 let store, health = [], posts = [], lastRun = 0, running = null;
 
+// Publisher feed first (if there is one), then PubMed (if there is a journal abbreviation).
 async function readFeed(feed) {
-  const status = { name: feed.name, url: feed.url || "PubMed: " + feed.pubmed, checkedAt: new Date().toISOString(), ok: false, count: 0, error: "" };
-  try {
-    const items = feed.pubmed ? await pubmed.readJournal(feed.pubmed) : (await parser.parseURL(feed.url)).items || [];
-    status.count = items.length;
-    status.ok = items.length > 0;
-    if (!status.ok) status.error = "Answered but had no articles";
-    return { feed, items, status };
-  } catch (e) {
-    status.error = e.message;
-    console.log("Could not fetch:", feed.name, e.message);
-    return { feed, items: [], status };
+  const status = { name: feed.name, url: "", checkedAt: new Date().toISOString(), ok: false, count: 0, error: "", note: "" };
+  const routes = [];
+  if (feed.url) routes.push({ url: feed.url, read: async () => (await parser.parseURL(feed.url)).items || [] });
+  if (feed.pubmed) routes.push({ url: "PubMed: " + feed.pubmed, read: () => pubmed.readJournal(feed.pubmed) });
+  const failures = [];
+  for (const route of routes) {
+    status.url = route.url;
+    try {
+      const items = await route.read();
+      if (!items.length) throw new Error("Answered but had no articles");
+      const viaBackup = feed.url && route.url !== feed.url;
+      Object.assign(status, { ok: true, count: items.length, note: viaBackup ? "via PubMed (journal feed: " + failures[0] + ")" : "" });
+      return { feed, items, status };
+    } catch (e) {
+      failures.push(e.message);
+      console.log("Could not fetch:", feed.name, route.url, e.message);
+    }
   }
+  status.error = failures.join("; PubMed: ");
+  return { feed, items: [], status };
 }
 
 async function ingest() {

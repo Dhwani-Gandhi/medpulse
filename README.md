@@ -18,6 +18,9 @@ Never put these values in the code or in a chat.
 - Tags are set by hand. AI rating is not built (`server/classification-rules.md`).
 
 ## Sources
+
+Some journals try the publisher feed first and use PubMed if it fails. Settings > Source health shows which one was used.
+
 Most journals use their own feed. Those without a working one are collected through PubMed, one journal at a time
 (last 30 days, with an abstract, up to 30 articles).
 

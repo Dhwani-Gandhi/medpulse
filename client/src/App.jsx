@@ -143,7 +143,7 @@ export default function App() {
                 <div className="panel">
                   <h2>Source health</h2>
                   {(data?.sources || []).map((s, i) => (
-                    <div className="row" key={i}><span>{s.ok ? "✅" : "⚠️"} {s.name}</span><span className="muted">{s.ok ? `${s.count} items` : s.error}</span></div>
+                    <div className="row" key={i}><span>{s.ok ? "✅" : "⚠️"} {s.name}</span><span className="muted">{s.ok ? `${s.count} items${s.note ? " " + s.note : ""}` : s.error}</span></div>
                   ))}
                 </div>
               </>

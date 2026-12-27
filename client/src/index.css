@@ -67,3 +67,4 @@ h2.section { color: white; font-size: 18px; margin: 6px 0 0; }
   .navbar { position: static; }
   nav { flex-wrap: wrap; }
 }
+.panel.toast { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 20; margin: 0 auto; max-width: 520px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }

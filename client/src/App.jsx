@@ -110,7 +110,7 @@ export default function App() {
         </div>
 
         {data && !data.persistent && <div className="panel warn">No database connected: saved and read articles will be lost when the server restarts.</div>}
-        {message && <div className="panel warn" role="alert">{message}</div>}
+        {message && <div className="panel warn toast" role="alert">{message} <button className="link" onClick={() => setView("settings")}>Open Settings</button></div>}
 
         {listView && (
           <div className="filters">

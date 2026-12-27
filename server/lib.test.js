@@ -68,3 +68,17 @@ test("nested feed fields do not crash the refresh", () => {
   assert.equal(a.title, "t");
   assert.deepEqual(a.keywords, []);
 });
+
+test("PubMed records are read correctly", async () => {
+  const { parseArticles } = require("./pubmed");
+  const record = type => `<PubmedArticle><MedlineCitation><PMID Version="1">1</PMID><Article><ArticleTitle>Effect of <i>X</i> on Y.</ArticleTitle>
+    <Abstract><AbstractText Label="METHODS">CO<sub>2</sub> was measured.</AbstractText><AbstractText Label="RESULTS">Fine.</AbstractText></Abstract>
+    <PublicationTypeList><PublicationType UI="a">${type}</PublicationType></PublicationTypeList><ArticleDate><Year>2026</Year><Month>12</Month><Day>20</Day></ArticleDate></Article></MedlineCitation>
+    <PubmedData><ArticleIdList><ArticleId IdType="pubmed">1</ArticleId><ArticleId IdType="doi">10.1000/xyz</ArticleId></ArticleIdList></PubmedData></PubmedArticle>`;
+  const items = await parseArticles(`<PubmedArticleSet>${record("Journal Article")}${record("Published Erratum")}</PubmedArticleSet>`);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, "Effect of X on Y");
+  assert.equal(items[0].contentSnippet, "METHODS: CO2 was measured. RESULTS: Fine.");
+  assert.equal(items[0].link, "https://doi.org/10.1000/xyz");
+  assert.equal(items[0].isoDate, "2026-12-20T00:00:00.000Z");
+});

@@ -17,6 +17,9 @@ Never put these values in the code or in a chat.
 - Categories come from the journal plus words in the title and abstract; you can correct them under •••.
 - Tags are set by hand. AI rating is not built (`server/classification-rules.md`).
 
+## Sources
+Most journals use their own feed. Those without a working one are collected through PubMed, one journal at a time
+(last 30 days, with an abstract, up to 30 articles).
+
 ## Not covered yet
-Annals of Internal Medicine, European Heart Journal, JACC: Heart Failure, Annals of Oncology, Cancer Discovery,
-Blood, Blood Cancer Discovery, Clinical Cancer Research, JCO Clinical Cancer Informatics, conference abstracts.
+Conference abstracts.

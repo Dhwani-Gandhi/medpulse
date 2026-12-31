@@ -4,7 +4,6 @@ const FEEDS = [
   { name: "The Lancet", category: "general", url: "https://www.thelancet.com/rssfeed/lancet_online.xml" },
   { name: "JAMA", category: "general", url: "https://jamanetwork.com/rss/site_3/67.xml" },
   { name: "JAMA", category: "general", url: "https://jamanetwork.com/rss/site_3/onlineFirst_67.xml" },
-  { name: "JAMA Network Open", category: "general", url: "https://jamanetwork.com/rss/site_214/187.xml" },
   { name: "BMJ", category: "general", url: "https://www.bmj.com/rss/recent.xml" },
   { name: "JAMA Cardiology", category: "cardiology", url: "https://jamanetwork.com/rss/site_192/onlineFirst_184.xml" },
   { name: "J Clin Oncol", category: "oncology", url: "https://ascopubs.org/action/showFeed?type=etoc&feed=rss&jc=jco" },

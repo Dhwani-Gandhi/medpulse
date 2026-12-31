@@ -11,7 +11,12 @@ function call(path, params) {
   const run = queue.then(async () => {
     await pause(GAP);
     const url = `${BASE}/${path}?${new URLSearchParams({ db: "pubmed", tool: "medpulse", ...params })}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    let res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    // 429 means "too many requests": wait longer each time and ask again.
+    for (let attempt = 1; res.status === 429 && attempt <= 3; attempt++) {
+      await pause(GAP * 5 * attempt);
+      res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    }
     if (!res.ok) throw new Error("PubMed status code " + res.status);
     return res.text();
   });

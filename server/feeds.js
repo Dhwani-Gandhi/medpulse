@@ -12,7 +12,7 @@ const FEEDS = [
   // Entries with only "pubmed" go straight to PubMed ("pubmed" is the journal's PubMed abbreviation).
   { name: "Nature Medicine", category: "general", pubmed: "Nat Med" },
   { name: "Annals of Internal Medicine", category: "general", url: "https://www.acpjournals.org/action/showFeed?type=etoc&feed=rss&jc=aim", pubmed: "Ann Intern Med" },
-  { name: "JACC", category: "cardiology", url: "https://www.jacc.org/action/showFeed?type=etoc&feed=rss&jc=jacc", pubmed: "J Am Coll Cardiol" },
+  { name: "JACC", category: "cardiology", pubmed: "J Am Coll Cardiol" },
   { name: "Circulation", category: "cardiology", url: "https://www.ahajournals.org/action/showFeed?type=etoc&feed=rss&jc=circ", pubmed: "Circulation" },
   { name: "European Heart Journal", category: "cardiology", pubmed: "Eur Heart J" },
   { name: "JACC: Heart Failure", category: "cardiology", url: "https://www.jacc.org/action/showFeed?type=etoc&feed=rss&jc=jchf", pubmed: "JACC Heart Fail" },
